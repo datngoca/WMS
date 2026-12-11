@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +19,8 @@ import com.datngoc.wms.dto.request.OrderRequestDTO;
 import com.datngoc.wms.dto.response.ApiResponseDTO;
 import com.datngoc.wms.dto.response.OrderResponseDTO;
 import com.datngoc.wms.entity.Order;
+import com.datngoc.wms.exception.BusinessException;
+import com.datngoc.wms.exception.ErrorCode;
 import com.datngoc.wms.exception.SuccessCode;
 import com.datngoc.wms.mapper.OrderMapper;
 import com.datngoc.wms.service.OrderService;
@@ -78,6 +81,37 @@ public class OrderController {
                         orderPage.getNumber() + 1,
                         orderPage.getSize(),
                         (int) orderPage.getTotalElements()))
+                .build();
+    }
+
+    @Operation(summary = "Lấy lịch sử đơn hàng của tài khoản đang đăng nhập (D2C)")
+    @GetMapping("/my")
+    public ApiResponseDTO<List<OrderResponseDTO>> getMyOrders(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new BusinessException(ErrorCode.AUTH_FAILED);
+        }
+        List<OrderResponseDTO> orders = orderService.getOrdersForUsername(authentication.getName());
+        String msg = messageSource.getMessage(SuccessCode.GET_SUCCESS.getMessageKey(), null,
+                LocaleContextHolder.getLocale());
+
+        return ApiResponseDTO.<List<OrderResponseDTO>>builder()
+                .code(SuccessCode.GET_SUCCESS.name())
+                .message(msg)
+                .data(orders)
+                .build();
+    }
+
+    @Operation(summary = "Tra cứu đơn hàng theo mã đơn (ORD-*)")
+    @GetMapping("/track/{orderCode}")
+    public ApiResponseDTO<OrderResponseDTO> trackOrder(@PathVariable String orderCode) {
+        OrderResponseDTO order = orderService.trackOrderByCode(orderCode);
+        String msg = messageSource.getMessage(SuccessCode.GET_SUCCESS.getMessageKey(), null,
+                LocaleContextHolder.getLocale());
+
+        return ApiResponseDTO.<OrderResponseDTO>builder()
+                .code(SuccessCode.GET_SUCCESS.name())
+                .message(msg)
+                .data(order)
                 .build();
     }
 

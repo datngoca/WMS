@@ -9,6 +9,9 @@ import lombok.Data;
 
 @Data
 public class OrderRequestDTO {
+    @Schema(description = "ID khách hàng (tùy chọn)", example = "1")
+    private Long customerId;
+
     @Schema(description = "Tên khách hàng", example = "Nguyễn Văn A")
     private String customerName;
 

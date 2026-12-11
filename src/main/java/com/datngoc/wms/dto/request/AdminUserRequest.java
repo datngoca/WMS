@@ -10,5 +10,6 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class AdminUserRequest extends RegisterRequestDTO {
+    private Boolean active;
     private Set<Role> roles;
 }

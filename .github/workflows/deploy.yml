@@ -1,0 +1,46 @@
+name: Deploy WMS Backend to VPS
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build Spring Boot JAR
+        run: |
+          chmod +x mvnw
+          ./mvnw clean package -DskipTests
+          JAR_FILE=$(ls target/*.jar | grep -v original | head -n 1)
+          cp "$JAR_FILE" app.jar
+
+      - name: Setup SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Upload JAR & Rebuild Backend Container
+        run: |
+          scp -i ~/.ssh/deploy_key app.jar "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/wms-stack/backend/app.jar"
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "
+            set -e
+            cd /opt/wms-stack
+            sudo docker compose up -d --build wms-backend
+            sleep 5
+            curl -fsS 'http://127.0.0.1:8085/api/products?page=1&size=1' > /dev/null
+            echo 'Backend deployed & healthy!'
+          "

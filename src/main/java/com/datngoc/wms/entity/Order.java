@@ -17,6 +17,14 @@ public class Order extends BaseEntity {
     @Column(name = "order_code", unique = true, nullable = false)
     private String orderCode;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
+    private Customer customer;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
     @Column(name = "customer_name")
     private String customerName;
 

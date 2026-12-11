@@ -16,21 +16,25 @@ import io.jsonwebtoken.security.Keys;
 
 @Component
 public class JwtUtils {
-    // Chuỗi bí mật
-    private String jwtSecret = "eT1yKGY5ayQ5MyNlQCRmZyN5YjA5Zjg5YWJjZGVmMDE=";
-    private int jwtExpirationMs = 86_400_000;
+    private final String jwtSecret = "eT1yKGY5ayQ5MyNlQCRmZyN5YjA5Zjg5YWJjZGVmMDE=";
+    // Access Token sống 15 phút; gia hạn phiên tự động bằng Refresh Token (7 ngày)
+    private final long jwtExpirationMs = 15 * 60 * 1000L;
 
-    // Tạo Key từ chuỗi bí mật
     private SecretKey key() {
         return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
     }
 
     public String generateToken(Authentication authentication) {
         UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();
+        return generateTokenFromUsername(userPrincipal.getUsername());
+    }
+
+    public String generateTokenFromUsername(String username) {
+        Date now = new Date();
         return Jwts.builder()
-                .subject(userPrincipal.getUsername())
-                .issuedAt(new Date())
-                .expiration(new Date((new Date()).getTime() + jwtExpirationMs))
+                .subject(username)
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + jwtExpirationMs))
                 .signWith(key())
                 .compact();
     }
@@ -45,8 +49,7 @@ public class JwtUtils {
 
     public String getUsernameFromToken(String token) {
         Claims claims = getClaimsFromToken(token);
-        String username =  (claims != null) ? claims.getSubject() : null;
-        return username;
+        return (claims != null) ? claims.getSubject() : null;
     }
 
     public boolean validateToken(String token) {

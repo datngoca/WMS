@@ -17,15 +17,21 @@ import org.springframework.transaction.annotation.Transactional;
 import com.datngoc.wms.dto.request.OrderItemRequestDTO;
 import com.datngoc.wms.dto.request.OrderRequestDTO;
 import com.datngoc.wms.dto.response.OrderResponseDTO;
+import com.datngoc.wms.entity.Customer;
 import com.datngoc.wms.entity.Order;
 import com.datngoc.wms.entity.OrderItem;
 import com.datngoc.wms.entity.OrderStatus;
 import com.datngoc.wms.entity.Product;
+import com.datngoc.wms.entity.User;
 import com.datngoc.wms.exception.BusinessException;
 import com.datngoc.wms.exception.ErrorCode;
 import com.datngoc.wms.mapper.OrderMapper;
+import com.datngoc.wms.repository.CustomerRepository;
 import com.datngoc.wms.repository.OrderRepository;
 import com.datngoc.wms.repository.ProductRepository;
+import com.datngoc.wms.repository.UserRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,7 +40,9 @@ import lombok.RequiredArgsConstructor;
 public class OrderService {
 
     private final OrderRepository orderRepository;
+    private final CustomerRepository customerRepository;
     private final ProductRepository productRepository;
+    private final UserRepository userRepository;
     private final InventoryService inventoryService;
     private final OrderMapper orderMapper;
 
@@ -57,8 +65,30 @@ public class OrderService {
         order.setOrderCode(orderCode);
         order.setCustomerName(request.getCustomerName());
         order.setCustomerPhone(request.getCustomerPhone());
+
+        if (request.getCustomerId() != null) {
+            Customer customer = customerRepository.findById(request.getCustomerId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CUSTOMER_NOT_FOUND));
+            order.setCustomer(customer);
+            if (order.getCustomerName() == null || order.getCustomerName().isBlank()) {
+                order.setCustomerName(customer.getName());
+            }
+            if (order.getCustomerPhone() == null || order.getCustomerPhone().isBlank()) {
+                order.setCustomerPhone(customer.getPhone());
+            }
+        } else if (request.getCustomerPhone() != null && !request.getCustomerPhone().isBlank()) {
+            customerRepository.findByPhone(request.getCustomerPhone().trim()).ifPresent(order::setCustomer);
+        }
+
         order.setNote(request.getNote());
         order.setStatus(OrderStatus.CONFIRMED);
+
+        // Gắn tài khoản người mua nếu khách đang đăng nhập D2C
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+                && !"anonymousUser".equals(authentication.getName())) {
+            userRepository.findByUsername(authentication.getName()).ifPresent(order::setUser);
+        }
 
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<OrderItem> items = new ArrayList<>();
@@ -101,6 +131,25 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponseDTO getOrderById(Long id) {
         Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+        return orderMapper.toDto(order);
+    }
+
+    // 3b. Lấy danh sách đơn hàng của tài khoản đang đăng nhập (D2C)
+    @Transactional(readOnly = true)
+    public List<OrderResponseDTO> getOrdersForUsername(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        return orderRepository.findByUser_IdOrderByCreatedAtDesc(user.getId())
+                .stream()
+                .map(orderMapper::toDto)
+                .toList();
+    }
+
+    // 3c. Tra cứu đơn hàng công khai theo mã đơn ORD-*
+    @Transactional(readOnly = true)
+    public OrderResponseDTO trackOrderByCode(String orderCode) {
+        Order order = orderRepository.findByOrderCode(orderCode.trim().toUpperCase())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
         return orderMapper.toDto(order);
     }

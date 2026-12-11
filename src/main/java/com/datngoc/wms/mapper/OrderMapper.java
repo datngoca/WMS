@@ -15,6 +15,7 @@ import com.datngoc.wms.entity.OrderItem;
 public interface OrderMapper {
 
     @Mapping(target = "items", source = "items")
+    @Mapping(target = "customerId", source = "customer.id")
     OrderResponseDTO toDto(Order order);
 
     @Mapping(target = "productId", source = "product.id")

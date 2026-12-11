@@ -12,6 +12,7 @@ import lombok.Data;
 public class OrderResponseDTO {
     private Long id;
     private String orderCode;
+    private Long customerId;
     private String customerName;
     private String customerPhone;
     private String note;

@@ -5,6 +5,7 @@ import java.util.Collections;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -19,6 +20,7 @@ import org.springframework.web.cors.CorsConfiguration;
 
 import com.datngoc.wms.security.JwtAuthenticationFilter;
 
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 @Configuration
@@ -32,7 +34,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable()) // Tạm thời tắt CSRF để gọi API
+                .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(request -> {
                     CorsConfiguration config = new CorsConfiguration();
                     config.setAllowedOriginPatterns(Collections.singletonList("*"));
@@ -41,21 +43,25 @@ public class SecurityConfig {
                     config.setAllowCredentials(true);
                     return config;
                 }))
-
-                // 1. Cấu hình Session là STATELESS (Không lưu trạng thái trên server)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write(
+                                    "{\"code\":\"AUTH_FAILED\",\"message\":\"Phiên đăng nhập đã hết hạn hoặc bạn chưa đăng nhập.\"}");
+                        }))
                 .authorizeHttpRequests(auth -> auth
-                        .anyRequest().permitAll()
-                /*
-                 * 
-                 * .requestMatchers("/api/auth/**").permitAll() // Mọi API inventory phải đăng
-                 * nhập
-                 * .requestMatchers("/v3/api-docs/**", "/swagger-ui/**",
-                 * "/swagger-ui.html").permitAll()
-                 * .anyRequest().authenticated()
-                 * 
-                 */
-                );
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh",
+                                "/api/auth/logout")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/categories",
+                                "/api/categories/**", "/api/inventory", "/api/orders/track/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .anyRequest().authenticated());
 
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
@@ -63,7 +69,6 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        // Sử dụng thuật toán BCrypt để mã hóa mật khẩu
         return new BCryptPasswordEncoder();
     }
 
