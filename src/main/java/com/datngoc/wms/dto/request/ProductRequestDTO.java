@@ -21,6 +21,12 @@ public class ProductRequestDTO {
     @NotBlank(message = "Tên sản phẩm không được để trống")
     private String name;
 
+    @Schema(description = "Mã nhóm biến thể dùng để gom các phân loại cùng dòng (VD: PEPSI, DASANI)")
+    private String variantGroup;
+
+    @Schema(description = "Nhãn phân loại ngắn hiển thị cho biến thể (VD: Zero Calo, 510ml, 1.5L)")
+    private String variantLabel;
+
     @Schema(description = "Danh mục sản phẩm")
     @NotEmpty(message = "Danh mục không được để trống")
     private Set<Long> categories;

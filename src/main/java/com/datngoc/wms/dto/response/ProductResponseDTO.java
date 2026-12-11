@@ -16,6 +16,8 @@ public class ProductResponseDTO {
     private Long id;
     private String sku;
     private String name;
+    private String variantGroup;
+    private String variantLabel;
     private Set<CategoryRef> categories;
     private String description;
     private String imageUrl;

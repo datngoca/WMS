@@ -24,6 +24,12 @@ public class Product extends BaseEntity {
 
     private String name;
 
+    @Column(name = "variant_group", length = 120)
+    private String variantGroup;
+
+    @Column(name = "variant_label", length = 120)
+    private String variantLabel;
+
     @ManyToMany
     @JoinTable(name = "product_categories", joinColumns = @JoinColumn(name = "product_id"), inverseJoinColumns = @JoinColumn(name = "category_id"))
     private Set<Category> categories = new HashSet<>();

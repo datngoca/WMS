@@ -14,6 +14,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByCategories_Id(Long categoryId);
 
+    List<Product> findByVariantGroupOrderByIdAsc(String variantGroup);
+
     @Query("SELECT p.sku FROM Product p WHERE p.sku LIKE CONCAT(:prefix, '%')")
     List<String> findSkusByPrefix(@Param("prefix") String prefix);
 }

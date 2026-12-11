@@ -233,4 +233,15 @@ public class ProductService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
         return productRepository.findByCategories_Id(category.getId()).stream().map(productMapper::toDto).toList();
     }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponseDTO> getProductsByVariantGroup(String variantGroup) {
+        if (variantGroup == null || variantGroup.trim().isEmpty()) {
+            return List.of();
+        }
+        return productRepository.findByVariantGroupOrderByIdAsc(variantGroup.trim())
+                .stream()
+                .map(productMapper::toDto)
+                .toList();
+    }
 }

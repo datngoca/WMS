@@ -171,4 +171,19 @@ public class ProductController {
                                 .build();
         }
 
+        @Operation(summary = "Lấy danh sách biến thể cùng nhóm", description = "Trả về các sản phẩm phân loại cùng một dòng (variantGroup)")
+        @GetMapping("/variants/{variantGroup}")
+        public ApiResponseDTO<List<ProductResponseDTO>> getProductsByVariantGroup(
+                        @PathVariable("variantGroup") String variantGroup) {
+                List<ProductResponseDTO> products = productService.getProductsByVariantGroup(variantGroup);
+                String msg = messageSource.getMessage(SuccessCode.GET_SUCCESS.getMessageKey(), null,
+                                LocaleContextHolder.getLocale());
+
+                return ApiResponseDTO.<List<ProductResponseDTO>>builder()
+                                .code(SuccessCode.GET_SUCCESS.name())
+                                .message(msg)
+                                .data(products)
+                                .build();
+        }
+
 }
