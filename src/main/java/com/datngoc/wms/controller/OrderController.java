@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,14 +43,44 @@ public class OrderController {
     private final OrderMapper orderMapper;
     private final MessageSource messageSource;
 
-    @Operation(summary = "Tạo đơn hàng (lưu lịch sử bán & trừ kho)", description = "API dùng để tạo đơn bán hàng, tự động trừ tồn kho và ghi nhận lịch sử xuất kho")
+    @Operation(summary = "Tạo đơn hàng tại quầy POS (Admin)", description = "API dành riêng cho Quản trị viên tạo đơn bán hàng tại quầy POS, tự động trừ tồn kho và ghi nhận lịch sử xuất kho")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Tạo đơn hàng thành công"),
             @ApiResponse(responseCode = "400", description = "Dữ liệu gửi lên không hợp lệ hoặc không đủ tồn kho"),
+            @ApiResponse(responseCode = "403", description = "Chỉ Quản trị viên mới được phép dùng POS"),
             @ApiResponse(responseCode = "404", description = "Không tìm thấy sản phẩm")
     })
     @PostMapping
     public ApiResponseDTO<OrderResponseDTO> createOrder(@Valid @RequestBody OrderRequestDTO request) {
+        Order order = orderService.createOrder(request);
+        String msg = messageSource.getMessage(SuccessCode.CREATE_SUCCESS.getMessageKey(), null,
+                LocaleContextHolder.getLocale());
+
+        return ApiResponseDTO.<OrderResponseDTO>builder()
+                .code(SuccessCode.CREATE_SUCCESS.name())
+                .message(msg)
+                .data(orderMapper.toDto(order))
+                .build();
+    }
+
+    @Operation(summary = "Khách hàng đặt mua hàng trên cửa hàng online", description = "API đặt mua hàng dành cho khách lẻ và khách hàng đã đăng nhập. Tài khoản Quản trị viên (ROLE_ADMIN) bị chặn không được đặt mua hàng.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Đặt hàng thành công"),
+            @ApiResponse(responseCode = "400", description = "Dữ liệu gửi lên không hợp lệ hoặc không đủ tồn kho"),
+            @ApiResponse(responseCode = "403", description = "Tài khoản Quản trị viên không được phép mua hàng tại cửa hàng")
+    })
+    @PostMapping("/shop")
+    public ApiResponseDTO<OrderResponseDTO> createShopOrder(
+            @Valid @RequestBody OrderRequestDTO request,
+            Authentication authentication) {
+        if (authentication != null && authentication.isAuthenticated()) {
+            boolean isAdmin = authentication.getAuthorities().stream()
+                    .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+            if (isAdmin) {
+                throw new AccessDeniedException(
+                        "Tài khoản Quản trị viên không được phép mua hàng tại cửa hàng.");
+            }
+        }
         Order order = orderService.createOrder(request);
         String msg = messageSource.getMessage(SuccessCode.CREATE_SUCCESS.getMessageKey(), null,
                 LocaleContextHolder.getLocale());
